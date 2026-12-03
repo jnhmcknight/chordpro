@@ -12,7 +12,7 @@ from ..models import (
     NewPage,
     Song,
 )
-from ..parser import _convert_chord_root
+from ..parser import _convert_chord_root, nashville_text
 from .base import BaseRenderer
 
 
@@ -117,10 +117,14 @@ class TextRenderer(BaseRenderer):
             lyric_row = ""
             for index, seg in enumerate(line.segments):
                 if seg.chord is not None:
-                    chord = self._finalize_chord(
-                        _convert_chord_root(seg.chord, semi_to_name)
-                        if semi_to_name
-                        else seg.chord
+                    # Nashville numbers' qualities can't be raised here:
+                    # their digits are in superscript instead (1⁷sus4)
+                    chord = nashville_text(
+                        self._finalize_chord(
+                            _convert_chord_root(seg.chord, semi_to_name)
+                            if semi_to_name
+                            else seg.chord
+                        )
                     )
                     lyric = seg.lyric or ""
                     if line.splits_word(index):

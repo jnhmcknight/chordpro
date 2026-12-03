@@ -7,8 +7,11 @@ from chordpro.constants import _NASHVILLE_CHROMATIC
 from chordpro.parser import (
     build_nashville_semi_to_name,
     key_to_semitone,
+    nashville_parts,
+    nashville_text,
+    parse,
 )
-from chordpro.renderers import chordpro_to_html
+from chordpro.renderers import chordpro_to_html, render
 
 # ---------------------------------------------------------------------------
 # _NASHVILLE_CHROMATIC constant
@@ -164,8 +167,16 @@ class TestNashvilleChordConversion:
         assert ">6m<" in self._html("[Am]word", key="C")
 
     def test_seventh_chord_keeps_suffix(self):
-        # G7 in key of C = 5th degree → "57"
-        assert ">57<" in self._html("[G7]word", key="C")
+        # G7 in key of C = 5th degree → 5⁷, its quality raised (not "57")
+        assert '>5<sup class="cp-chord-quality">7</sup><' in self._html(
+            "[G7]word", key="C"
+        )
+
+    def test_slash_chord_bass_not_raised(self):
+        # Bbmaj7/D in key of C → ♭7, maj7 raised, then /2
+        assert '>♭7<sup class="cp-chord-quality">maj7</sup>/2<' in self._html(
+            "[Bbmaj7/D]word", key="C"
+        )
 
     def test_flat_seventh_chord(self):
         # Bb in key of C = ♭7
@@ -186,6 +197,99 @@ class TestNashvilleChordConversion:
     def test_sharp_chord_in_key(self):
         # C# in key of C = ♭2
         assert ">♭2<" in self._html("[C#]word", key="C")
+
+
+# ---------------------------------------------------------------------------
+# A chord's quality, raised
+# ---------------------------------------------------------------------------
+
+
+class TestNashvilleQuality:
+    @pytest.mark.parametrize(
+        "chord, parts",
+        [
+            ("15", ("1", "5", "")),
+            ("12", ("1", "2", "")),
+            ("17sus4", ("1", "7sus4", "")),
+            ("113", ("1", "13", "")),
+            ("1add9", ("1", "add9", "")),
+            ("6m7", ("6m", "7", "")),
+            ("2m7b5", ("2m", "7b5", "")),
+            ("1maj7", ("1", "maj7", "")),
+            ("1m(maj7)", ("1m", "(maj7)", "")),
+            ("♭7maj7/2", ("♭7", "maj7", "/2")),
+            ("#4m7", ("#4m", "7", "")),
+            ("16/9", ("1", "6/9", "")),
+        ],
+    )
+    def test_parts(self, chord, parts):
+        assert nashville_parts(chord) == parts
+
+    @pytest.mark.parametrize(
+        "chord", ["1", "6m", "♭7/2", "C7", "Do7", "H7", "N.C.", ""]
+    )
+    def test_nothing_to_raise(self, chord):
+        assert nashville_parts(chord) is None
+        assert nashville_text(chord) == chord
+
+    @pytest.mark.parametrize(
+        "chord, text",
+        [
+            ("15", "1⁵"),
+            ("17sus4", "1⁷sus4"),
+            ("113", "1¹³"),
+            ("17b9", "1⁷b9"),
+            ("6m7", "6m⁷"),
+            ("1add9", "1add9"),
+            ("♭7maj7/2", "♭7maj7/2"),
+        ],
+    )
+    def test_text(self, chord, text):
+        assert nashville_text(chord) == text
+
+    def test_text_renderer(self):
+        song = parse("{key: C}\n[G7]word [C5]word [Am7]word")
+        chords = render(song, format="text", notation="nashville").splitlines()[-2]
+        assert chords.split() == ["5⁷", "1⁵", "6m⁷"]
+
+    def test_quill_delta(self):
+        song = parse("{key: C}\n[G7sus4]word")
+        ops = render(song, format="quill-delta", notation="nashville")["ops"]
+        assert [
+            op["insert"] for op in ops if op.get("attributes", {}).get("chord")
+        ] == ["5⁷sus4"]
+
+    def test_other_notations_unchanged(self):
+        song = parse("{key: C}\n[G7]word")
+        assert ">G7<" in render(song, format="html", notation="standard")
+        assert "<sup" not in render(song, format="html", notation="standard")
+
+    def test_pdf_draws_the_quality_raised(self):
+        from chordpro.renderers.pdf import _ChordLineFlowable
+
+        line = parse("[G7sus4/B]word").body[0]
+        flowable = _ChordLineFlowable(
+            line,
+            semi_to_name=build_nashville_semi_to_name(0),
+            chord_font="Helvetica",
+            chord_size=10,
+            lyric_font="Helvetica",
+            lyric_size=10,
+            chord_color=None,
+        )
+        assert flowable._chord_pieces("G7") == [("G7", 10, 0.0)]
+        pieces = flowable._chord_pieces("57sus4/7")
+        assert [(text, size) for text, size, _ in pieces] == [
+            ("5", 10),
+            ("7sus4", 7.0),
+            ("/7", 10),
+        ]
+        assert pieces[1][2] > 0
+        assert flowable._chord_width("57sus4/7") < flowable._chord_width("5") * 8
+
+    def test_pdf_renders(self):
+        song = parse("{key: C}\n[G7sus4]word [C5]word")
+        assert render(song, format="pdf", notation="nashville").startswith(b"%PDF")
 
 
 # ---------------------------------------------------------------------------

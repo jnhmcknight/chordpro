@@ -162,6 +162,14 @@ is B, G♯ is As).
 
 When `g.notation` is `"nashville"`, the filter also reads `g.key` to determine the root. If `g.key` is not set, the song's first `{key:}` metadata value is used, falling back to `"C"`.
 
+A chord's quality is raised after its number, as charts in Nashville numbers
+write it, so that a number and a quality beginning with a digit don't run
+together (1⁷sus4, 1⁵, 6m⁷, not `17sus4`, `15`, `6m7`): in HTML, in a
+`<sup class="cp-chord-quality">`, and in a PDF, smaller and raised. Plain text
+and Quill deltas can't raise it, and give its leading digits in superscript
+instead (`1⁷sus4`). `nashville_parts()` splits a chord into its number, its
+quality and its bass, for drawing it elsewhere.
+
 ```python
 @app.before_request
 def set_notation():

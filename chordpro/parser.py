@@ -74,6 +74,8 @@ __all__ = [
     "build_key_semi_to_name",
     "format_key",
     "key_to_semitone",
+    "nashville_parts",
+    "nashville_text",
     "shift_key",
     "song_parts",
     "transpose_parts",
@@ -497,6 +499,44 @@ def _convert_chord_root(chord: str, semi_to_name: dict[int, str]) -> str:
             rest = head + slash + new_bass
 
     return root + rest
+
+
+# A chord in Nashville numbers: the number (and an "m" for minor), its
+# quality, and a bass number after a slash ("♭7maj7/2" → ♭7, maj7, /2)
+_NASHVILLE_CHORD_RE = re.compile(
+    r"^([#b♯♭]?[1-7](?:m(?!aj))?)(.*?)(/[#b♯♭]?[1-7])?$", re.DOTALL
+)
+_SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def nashville_parts(chord: str) -> tuple[str, str, str] | None:
+    """A chord named in Nashville numbers, in its three parts: the number
+    (with ``m`` for a minor chord), the rest of its quality, which charts
+    raise, and its bass (with its slash), or ``""``.  ``None`` when *chord*
+    isn't in Nashville numbers or has nothing to raise.
+
+    Written on one line, a number and a quality beginning with a digit run
+    together: ``15``, ``17sus4``, ``113``.  Raised, they read as charts in
+    Nashville numbers write them: 1⁵, 1⁷sus4, 1¹³ (``6m7`` → 6m⁷).
+    """
+    m = _NASHVILLE_CHORD_RE.match(chord)
+    if not m or not m.group(2):
+        return None
+    return m.group(1), m.group(2), m.group(3) or ""
+
+
+def nashville_text(chord: str) -> str:
+    """*chord* for plain text, which can't raise its quality: when in
+    Nashville numbers, with the digits it begins with in superscript (1⁷sus4,
+    1⁵, 6m⁷b5), so that they don't run into the number.  Any other chord is
+    returned as it is."""
+    parts = nashville_parts(chord)
+    if parts is None:
+        return chord
+    base, raised, bass = parts
+    rest = raised.lstrip("0123456789")
+    digits = raised[: len(raised) - len(rest)]
+    return base + digits.translate(_SUPERSCRIPT_DIGITS) + rest + bass
 
 
 def _parse_chord_line(line: str) -> ChordLine:

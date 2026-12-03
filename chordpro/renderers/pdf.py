@@ -12,7 +12,7 @@ from ..models import (
     NewPage,
     Song,
 )
-from ..parser import _convert_chord_root
+from ..parser import _convert_chord_root, nashville_parts
 from .base import BaseRenderer
 
 
@@ -71,6 +71,43 @@ class _ChordLineFlowable:
             chord = chord.replace(SHARP, "#").replace(FLAT, "b")
         return chord
 
+    # A Nashville number's quality: this much of the chord's size, raised by
+    # this much of it
+    RAISED_SIZE = 0.7
+    RAISED_RISE = 0.35
+
+    def _chord_pieces(self, chord: str) -> list[tuple[str, float, float]]:
+        """*chord* as the pieces it's drawn in: each one's text, size and
+        rise.  A Nashville number's quality is raised and smaller (1⁷sus4),
+        so that it doesn't run into the number."""
+        parts = nashville_parts(chord)
+        if parts is None:
+            return [(chord, self.chord_size, 0.0)]
+        base, raised, bass = parts
+        raised_size = self.chord_size * self.RAISED_SIZE
+        return [
+            (base, self.chord_size, 0.0),
+            (raised, raised_size, self.chord_size * self.RAISED_RISE),
+            (bass, self.chord_size, 0.0),
+        ]
+
+    def _chord_width(self, chord: str) -> float:
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+
+        return sum(
+            stringWidth(text, self.chord_font, size)
+            for text, size, _ in self._chord_pieces(chord)
+        )
+
+    def _draw_chord(self, canv, x: float, y: float, chord: str) -> None:
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+
+        for text, size, rise in self._chord_pieces(chord):
+            if text:
+                canv.setFont(self.chord_font, size)
+                canv.drawString(x, y + rise, text)
+                x += stringWidth(text, self.chord_font, size)
+
     def _layout(self) -> list[tuple[str | None, str, float, float, int]]:
         """Each segment's chord, lyric, width and the gap after its lyric,
         and how many hyphens fill that gap (none but within a word)."""
@@ -85,7 +122,7 @@ class _ChordLineFlowable:
         for index, seg in enumerate(self.segments):
             chord = self._get_chord(seg)
             lyric = seg.lyric or ""
-            cw = stringWidth(chord, self.chord_font, self.chord_size) if chord else 0.0
+            cw = self._chord_width(chord) if chord else 0.0
             lw = stringWidth(lyric, self.lyric_font, self.lyric_size) if lyric else 0.0
             if not self.line.splits_word(index):
                 laid_out.append((chord, lyric, max(cw, lw) + self.seg_pad, 0.0, 0))
@@ -121,7 +158,7 @@ class _ChordLineFlowable:
                     if chord:
                         self.canv.setFont(outer.chord_font, outer.chord_size)
                         self.canv.setFillColor(outer.chord_color)
-                        self.canv.drawString(x, chord_y, chord)
+                        outer._draw_chord(self.canv, x, chord_y, chord)
 
                     if lyric:
                         self.canv.setFont(outer.lyric_font, outer.lyric_size)

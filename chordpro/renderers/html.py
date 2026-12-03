@@ -28,7 +28,7 @@ from ..models import (
     Song,
     Transpose,
 )
-from ..parser import _convert_chord_root
+from ..parser import _convert_chord_root, nashville_parts
 from .base import BaseRenderer
 
 
@@ -120,7 +120,14 @@ class HtmlRenderer(BaseRenderer):
         display = self._finalize_chord(
             _convert_chord_root(chord, semi_to_name) if semi_to_name else chord
         )
-        chord_html = _html.escape(display) if display else "&nbsp;"
+        parts = nashville_parts(display)
+        if parts is not None:
+            # Nashville numbers: the quality raised, so that "1" and "7sus4"
+            # don't run together
+            base, raised, bass = (_html.escape(part) for part in parts)
+            chord_html = f'{base}<sup class="cp-chord-quality">{raised}</sup>{bass}'
+        else:
+            chord_html = _html.escape(display) if display else "&nbsp;"
         data_attr = f' data-chord="{_html.escape(chord)}"' if chord else ""
         return chord_html, data_attr
 
