@@ -311,6 +311,8 @@ Style the rendered HTML output with these classes:
 | Class | Element |
 |-------|---------|
 | `cp-song` | Wrapper for a single song in multi-song `render_many()` HTML output (`div`) |
+| `cp-meta` | The song's details: its key, time, tempo and capo, separated by `  \|  ` (`div`) |
+| `cp-meta-key`, `cp-meta-time`, `cp-meta-tempo`, `cp-meta-capo` | Each of them, in `cp-meta`: `<span class="cp-meta-capo">Capo: 2 (G)</span>` (`span`) |
 | `cp-section` | Section wrapper (`div`); `data-section` holds the kind, and `data-key` the standard name of its own key, if it has one |
 | `cp-section-label` | Section heading (`div`) |
 | `cp-section-key` | The section's own key, after its label: `Chorus – <span class="cp-section-key">A</span>` (`span`) |
@@ -453,6 +455,19 @@ html = render(song, notation="standard")
 The part's chords are transposed from the key it was in to its new key and spelled for it, and its `key` is set (sections have a `key` field, `None` when they're in the song's). A `{chorus}` reference given a key is written out in full, as a copy of the last chorus before it with the reference's label, since a bare reference shows no chords to play. `transpose_song` moves keyed sections along with the song, so the two can be applied in either order, and `shift_key(key, semitones)` gives the key a number of semitones away (`shift_key("G", 2)` → `"A"`).
 
 Renderers show a keyed section's key after its label (`Chorus – A`, and `data-key` and `cp-section-key` in HTML) and, given a `notation`, name its chords for its key.
+
+### A capo
+
+A song's chords are written as they sound, and `{capo}` says where the guitar's capo goes. `capo_fret(capo)` reads the fret from what it says (`"2"`, `"Capo 3"`, `"2nd fret"`: 1 to 11, else 0), and `shapes_key(key, capo)` is the key of the chord shapes played with it (`shapes_key("A", 2)` → `"G"`). Renderers show the capo in the song's details with that key: `Capo: 2 (G)`, named in the renderer's notation.
+
+`capo_shapes(song)` draws the chords as the shapes the capo calls for, for the guitar: its chords move down to `shapes_key`, and are named and spelled for that key, while `meta.key` stays the key it sounds in and `meta.shapes` holds the key of the shapes. Transpose a song (`transpose_song`) to the key it is played in before drawing its shapes.
+
+```python
+from chordpro import capo_shapes, parse, render
+
+song = parse("{key: A}\n{capo: 2}\n[A]Grace [E/G#]so")
+render(capo_shapes(song), format="text")   # "Key: A  |  Capo: 2 (G)", then G and D/F#
+```
 
 ### The `{transpose}` directive
 

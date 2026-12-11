@@ -72,10 +72,13 @@ __all__ = [
     "build_nashville_semi_to_name",
     "build_transposed_semi_to_name",
     "build_key_semi_to_name",
+    "capo_fret",
+    "capo_shapes",
     "format_key",
     "key_to_semitone",
     "nashville_parts",
     "nashville_text",
+    "shapes_key",
     "shift_key",
     "song_parts",
     "transpose_parts",
@@ -274,6 +277,50 @@ def shift_key(key: str, semitones: int) -> str:
     # major (3 semitones up)
     index = (root + (3 if minor else 0) - 9) % 12
     return KEY_NAMES["standard"]["minor" if minor else "major"][index]
+
+
+# A capo's fret in a {capo} directive: "2", "Capo 3", "2nd fret"
+_CAPO_FRET = re.compile(r"\d+")
+
+
+def capo_fret(capo: str | int | None) -> int:
+    """The fret a capo is on, from 1 to 11, as a ``{capo}`` directive gives
+    it (``"2"``, ``"Capo 3"``, ``"2nd fret"``); 0 when there is none, or it
+    doesn't name a fret from 1 to 11."""
+    if isinstance(capo, int):
+        return capo if 0 < capo < 12 else 0
+    found = _CAPO_FRET.search(capo or "")
+    fret = int(found.group(0)) if found else 0
+    return fret if 0 < fret < 12 else 0
+
+
+def shapes_key(key: str | None, capo: str | int | None) -> str | None:
+    """The key of the chord shapes played with a capo on *capo*'s fret, for a
+    song that sounds in *key*: ``shapes_key("A", 2)`` → ``"G"``. None
+    without a key or a capo (see ``capo_fret``)."""
+    fret = capo_fret(capo)
+    if not key or not fret:
+        return None
+    return shift_key(key, -fret)
+
+
+def capo_shapes(song: Song) -> Song:
+    """*song*, its chords written as sounded, with its chords as they are
+    played with its capo: the shapes, ``meta.capo`` frets lower, spelled for
+    their own key. Its ``meta.key`` is still the key it sounds in, and
+    ``meta.shapes`` is the key of the shapes, which renderers name its chords
+    from and show after the capo. Unchanged without a key or a capo."""
+    if not song.meta.key:
+        return song
+    key = song.meta.key[0]
+    shapes = shapes_key(key, song.meta.capo)
+    if shapes is None:
+        return song
+    moved = transpose_song(song, shapes)
+    return dataclasses.replace(
+        moved,
+        meta=dataclasses.replace(moved.meta, key=list(song.meta.key), shapes=shapes),
+    )
 
 
 # Sections that hold no chords to play: they are never parts of a song

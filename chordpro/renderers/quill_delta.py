@@ -79,6 +79,9 @@ class QuillDeltaRenderer(BaseRenderer):
             info_parts.append("Time: " + ", ".join(meta.time))
         if meta.tempo:
             info_parts.append("Tempo: " + ", ".join(meta.tempo))
+        capo = self._capo_label(meta)
+        if capo:
+            info_parts.append(capo)
         if info_parts:
             self._insert(ops, "  |  ".join(info_parts), header="meta")
             self._insert(ops, "\n")
