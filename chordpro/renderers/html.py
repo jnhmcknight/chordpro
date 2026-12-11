@@ -93,17 +93,24 @@ class HtmlRenderer(BaseRenderer):
             inner.append(
                 f'<div class="cp-composer">{_html.escape(", ".join(meta.composer))}</div>'
             )
+        # Each detail in a span of its own (cp-meta-key, …), for a page to
+        # restyle or rewrite (the key and capo, when it transposes the chart)
         info_parts = []
         if meta.key:
-            info_parts.append("Key: " + ", ".join(meta.key))
+            info_parts.append(("key", "Key: " + ", ".join(meta.key)))
         if meta.time:
-            info_parts.append("Time: " + ", ".join(meta.time))
+            info_parts.append(("time", "Time: " + ", ".join(meta.time)))
         if meta.tempo:
-            info_parts.append("Tempo: " + ", ".join(meta.tempo))
+            info_parts.append(("tempo", "Tempo: " + ", ".join(meta.tempo)))
+        capo = self._capo_label(meta)
+        if capo:
+            info_parts.append(("capo", capo))
         if info_parts:
-            inner.append(
-                f'<div class="cp-meta">{_html.escape("  |  ".join(info_parts))}</div>'
+            spans = "  |  ".join(
+                f'<span class="cp-meta-{kind}">{_html.escape(text)}</span>'
+                for kind, text in info_parts
             )
+            inner.append(f'<div class="cp-meta">{spans}</div>')
         if not inner:
             return ""
         return '<div class="cp-header">\n' + "\n".join(inner) + "\n</div>"

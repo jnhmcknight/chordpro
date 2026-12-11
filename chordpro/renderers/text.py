@@ -82,6 +82,9 @@ class TextRenderer(BaseRenderer):
             info_parts.append("Time: " + ", ".join(meta.time))
         if meta.tempo:
             info_parts.append("Tempo: " + ", ".join(meta.tempo))
+        capo = self._capo_label(meta)
+        if capo:
+            info_parts.append(capo)
         if info_parts:
             lines.append("  |  ".join(info_parts))
         return "\n".join(lines)

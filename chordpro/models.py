@@ -480,6 +480,9 @@ class SongMeta:
     tempo: list[str] = field(default_factory=list)
     duration: str | None = None
     capo: str | None = None
+    # The key of its chords, when they are drawn as the shapes played with
+    # its capo (see ``capo_shapes``) rather than in ``key``, which it sounds in
+    shapes: str | None = None
     meta: dict[str, list[str]] = field(default_factory=dict)
 
 

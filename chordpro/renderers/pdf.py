@@ -652,10 +652,9 @@ class PdfRenderer(BaseRenderer):
                     self._esc("Tempo: " + ", ".join(song.meta.tempo)), key_sub_style
                 )
             )
-        if song.meta.capo:
-            right_col.append(
-                Paragraph(self._esc("Capo: " + song.meta.capo), key_sub_style)
-            )
+        capo = self._capo_label(song.meta)
+        if capo:
+            right_col.append(Paragraph(self._esc(capo), key_sub_style))
 
         if left_col or right_col:
             page_w, _ = doc.pagesize

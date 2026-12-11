@@ -5,7 +5,7 @@ from typing import Any
 
 from ..constants import FLAT, SHARP
 from ..models import Song
-from ..parser import build_key_semi_to_name, format_key
+from ..parser import build_key_semi_to_name, capo_fret, format_key, shapes_key
 
 
 class BaseRenderer(ABC):
@@ -46,14 +46,30 @@ class BaseRenderer(ABC):
         return getattr(self, "notation", None)
 
     def _song_names(self, song: Song, semi_to_name: dict | None) -> dict | None:
-        """The chord names for *song*: with a ``notation``, built for its key;
-        else *semi_to_name*, as given."""
+        """The chord names for *song*: with a ``notation``, built for its key
+        (that of its capo shapes, when they are drawn); else *semi_to_name*,
+        as given."""
         notation = self._notation()
         if notation is None:
             return semi_to_name
-        return build_key_semi_to_name(
-            notation, song.meta.key[0] if song.meta.key else None
-        )
+        # Drawn as capo shapes (see capo_shapes), they are named for theirs
+        key = song.meta.shapes or (song.meta.key[0] if song.meta.key else None)
+        return build_key_semi_to_name(notation, key)
+
+    def _capo_label(self, meta) -> str | None:
+        """The capo in *meta*'s details: its fret, and the key of the shapes
+        played with it, named in the ``notation`` (standard names in
+        Nashville notation): ``"Capo: 2 (G)"``. Its text as given when it
+        isn't a fret from 1 to 11; None without one."""
+        if not meta.capo:
+            return None
+        fret = capo_fret(meta.capo)
+        if not fret:
+            return "Capo: " + meta.capo
+        key = meta.shapes or shapes_key(meta.key[0] if meta.key else None, fret)
+        if key is None:
+            return f"Capo: {fret}"
+        return f"Capo: {fret} ({format_key(key, self._notation() or 'standard')})"
 
     def _section_names(self, section, semi_to_name: dict | None) -> dict | None:
         """The chord names for *section*, given its song's *semi_to_name*:
